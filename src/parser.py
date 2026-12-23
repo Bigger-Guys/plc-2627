@@ -125,4 +125,33 @@ class FortranParser:
         )
 
 #---------------------------------------------------------------------------------------------------------------------------------------
+#push lower to make is organized and readable
+#--------------------------------------------------------assignment / if / else / endif --------------------------------------
 
+    def p_assignment(self, p):
+        "assignment : variable EQUALS expression"
+
+        p[0] = Assignment(
+            variable=p[1],
+            expression=p[3],
+        )
+
+
+
+    def p_if_without_else(self, p):
+        "if_statement : IF LPAREN expression RPAREN THEN statement_list ENDIF"
+
+        p[0] = IfStatement(
+            condition=p[3],
+            true_statements=p[6],
+            false_statements=None,
+        )
+
+    def p_if_with_else(self, p):
+        "if_statement : IF LPAREN expression RPAREN THEN statement_list ELSE statement_list ENDIF"
+
+        p[0] = IfStatement(
+            condition=p[3],
+            true_statements=p[6],
+            false_statements=p[8],
+        )
