@@ -1,0 +1,27 @@
+[project]
+name = "plc-2627"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "hykyur", email = "caio.lins18@proton.me" }
+]
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+plc-2627 = "plc_2627:main"
+
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-env>=1.11.2",
+    "ruff>=0.17.8",
+]
