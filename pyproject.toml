@@ -7,7 +7,12 @@ authors = [
     { name = "hykyur", email = "caio.lins18@proton.me" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "graphviz>=0.21",
+    "hypothesis>=6.177.3",
+    "ply>=3.11",
+    "rich>=15.0.0",
+]
 
 [project.scripts]
 plc-2627 = "plc_2627:main"
