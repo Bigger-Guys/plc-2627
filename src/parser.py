@@ -82,4 +82,47 @@ class FortranParser:
 
 #----------------------------------------------------------------------------------------------------------------------
 
+#----------------------------------------------------------------DECLARATION / DECLARATOR --------------------------------------
+    
+    def p_type_spec(self, p):
+        """
+        type_spec : INTEGER
+                  | REAL
+                  | LOGICAL
+        """
+        p[0] = p[1]
+
+    def p_declaration(self, p):
+        "declaration : type_spec declarator_list"
+
+        p[0] = Declaration(
+            var_type=p[1],
+            variables=p[2],
+        )
+
+    def p_declarator_list_one(self, p):
+        "declarator_list : declarator"
+        p[0] = [p[1]]
+
+    def p_declarator_list_more(self, p):
+        "declarator_list : declarator_list COMMA declarator"
+        p[0] = p[1] + [p[3]]
+
+    def p_declarator_simple(self, p):
+        "declarator : IDENTIFIER"
+
+        p[0] = Declarator(
+            name=p[1],
+            dimensions=None,
+        )
+
+    def p_declarator_array(self, p):
+        "declarator : IDENTIFIER LPAREN expression RPAREN"
+
+        p[0] = Declarator(
+            name=p[1],
+            dimensions=[p[3]],
+        )
+
+#---------------------------------------------------------------------------------------------------------------------------------------
 
