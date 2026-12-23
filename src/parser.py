@@ -1,6 +1,26 @@
 from ply import yacc
 
-import ast_nodes
+from .ast_nodes import (
+    Program,
+    Declaration,
+    Declarator,
+    Variable,
+    ArrayVariable,
+    Number,
+    String,
+    Boolean,
+    BinaryOp,
+    UnaryOp,
+    FunctionCall,
+    Assignment,
+    IfStatement,
+    DoLoop,
+    Goto,
+    Continue,
+    LabelledStatement,
+    Read,
+    Print,
+)
 
 class FortranParser:
 
@@ -21,5 +41,45 @@ class FortranParser:
         "LABEL",
     )
 
+
+#--------------------------------------------------------------------PROGRAM / END COMBINATION --------------------------------------
+
+
+    def p_program(self, p):
+        "program : PROGRAM IDENTIFIER program_items END"
+
+        declarations, statements = p[3]
+
+        p[0] = Program(
+            name=p[2],
+            declarations=declarations,
+            statements=statements,
+        )
+
+    def p_program_items_empty(self, p):
+        "program_items : empty"
+        p[0] = ([], [])
+
+    def p_program_items_add(self, p):
+        "program_items : program_items program_item"
+
+        declarations, statements = p[1]
+        new_declarations, new_statements = p[2]
+
+        p[0] = (
+            declarations + new_declarations,
+            statements + new_statements,
+        )
+
+    def p_program_item_declaration(self, p):
+        "program_item : declaration"
+        p[0] = ([p[1]], [])
+
+    def p_program_item_statement(self, p):
+        "program_item : statement"
+        p[0] = ([], [p[1]])
+
+
+#----------------------------------------------------------------------------------------------------------------------
 
 
