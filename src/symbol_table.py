@@ -26,3 +26,9 @@ class SymbolTable:
         if symbol:
             return symbol.var_type
         return None
+
+    def is_array(self, name):
+        symbol = self.get_symbol(name)
+        if symbol:
+            return symbol.is_array
+        return False

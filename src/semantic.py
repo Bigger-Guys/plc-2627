@@ -10,6 +10,8 @@ class SemanticAnalyzer:
 
     def __init__(self):
         self.symbol_table = SymbolTable()
+        self.current_type = None
+        self.labels = {}
 
     def analyze(self, program: Program):
         self.visit(program)
@@ -36,29 +38,70 @@ class SemanticAnalyzer:
         return method(node)
 
     def visit_program(self, node):
-        pass
+        for declaration in node.declarations:
+            self.visit(declaration)
+
+        for statement in node.statements:
+            self.visit(statement)
 
     # Declarations and variables
     def visit_declaration(self, node):
-        pass
+        self.current_type = node.var_type
+
+        for declarator in node.variables:
+            self.visit(declarator)
 
     def visit_declarator(self, node):
-        pass
+        name = node.name
+        var_type = self.current_type
 
-    def declare_variable(self, name, var_type):
-        pass
+        is_array = node.dimensions is not None
+        size = node.dimensions
+
+        self.declare_variable(name, var_type, is_array, size)
+
+    def declare_variable(self, name, var_type, is_array=False, size=None):
+        if self.symbol_table.exists(name):
+            raise SemanticError(
+                f"Variable '{name}' is already declared."
+            )
+
+        self.symbol_table.add_symbol(name, var_type, is_array, size)
 
     def check_variable_declared(self, name):
-        pass
+        if not self.symbol_table.exists(name):
+            raise SemanticError(
+                f"Variable '{name}' is not declared."
+            )
 
     def get_variable_type(self, name):
-        pass
+        if not self.symbol_table.exists(name):
+            raise SemanticError(
+                f"Variable '{name}' is not declared."
+            )
+        return self.symbol_table.get_type(name)
 
     def visit_variable(self, node):
-        pass
+        return self.get_variable_type(node.name)
 
     def visit_array_variable(self, node):
-        pass
+        self.check_variable_declared(node.name)
+
+        var_type = self.get_variable_type(node.name)
+
+        if not self.symbol_table.is_array(node.name):
+            raise SemanticError(
+                f"Variable '{node.name}' is not an array."
+            )
+
+        index_type = self.visit(node.index)
+
+        if index_type != "INTEGER":
+            raise SemanticError(
+                f"Array index must be of type 'INTEGER', got '{index_type}'."
+            )
+
+        return var_type
 
     # Values and expressions
     def visit_number(self, node):
