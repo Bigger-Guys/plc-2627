@@ -1,15 +1,9 @@
+import re
 from .ast_nodes import Program
 from .symbol_table import SymbolTable
 from errors import (
-    UndeclaredVariableError,
-    DuplicateDeclarationError,
-    TypeMismatchError,
-    InvalidOperationError,
-    InvalidArrayAccessError,
-    InvalidConditionError,
-    UndeclaredLabelError,
-    DuplicateLabelError,
-    InvalidLoopError
+    SemanticError,
+
 )
 
 class SemanticAnalyzer:
@@ -22,14 +16,21 @@ class SemanticAnalyzer:
         return program
 
     def visit(self, node):
-        node_name = type(node).__name__.lower()
-        method_name = f"visit_{node_name}"
+        class_name = type(node).__name__
+
+        method_suffix = re.sub(
+            r"(?<!^)(?=[A-Z])", # Negative lookbehind para nao olhar para o primeiro caracter seguido dum lookahead para todas as maiusculas 
+            "_", # Mete um underscore entre as palavras
+            class_name
+        ).lower()
+
+        method_name = f"visit_{method_suffix}"
 
         method = getattr(self, method_name, None)
 
         if method is None:
             raise SemanticError(
-                f"No semantic method defined for {type(node).__name__}"
+                f"No semantic method defined for {class_name}"
             )
 
         return method(node)
