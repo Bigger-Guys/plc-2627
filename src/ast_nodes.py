@@ -43,7 +43,7 @@ class String:
         self.value = value
 
 
-class Boolean:
+class Logical:
     def __init__(self, value):
         self.value = value
 

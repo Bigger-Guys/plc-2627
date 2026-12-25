@@ -8,7 +8,7 @@ from .ast_nodes import (
     ArrayVariable,
     Number,
     String,
-    Boolean,
+    Logical,
     BinaryOp,
     UnaryOp,
     FunctionCall,

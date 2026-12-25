@@ -105,28 +105,130 @@ class SemanticAnalyzer:
 
     # Values and expressions
     def visit_number(self, node):
-        pass
+        if isinstance(node.value, bool):
+            raise SemanticError("Boolean value is not a number.")
+
+        if isinstance(node.value, int):
+            return "INTEGER"
+        elif isinstance(node.value, float):
+            return "REAL"
+
+        raise SemanticError(
+            f"Unsupported numeric value: {node.value}"
+        )
 
     def visit_string(self, node):
-        pass
+        return "STRING"
 
     def visit_boolean(self, node):
-        pass
+        return "LOGICAL"
 
     def visit_binary_op(self, node):
-        pass
+        left_type = self.visit(node.left)
+        right_type = self.visit(node.right)
+
+        operator = node.operator
+
+        arithmetic_operators = {"+", "-", "*", "/", "**"}
+        comparison_operators = {
+            "==", "!=", "<", "<=", ">", ">=",
+            "EQ", "NE", "LT", "LE", "GT", "GE"
+        }
+        logical_operators = {"AND", "OR"}
+
+        numeric_types = {"INTEGER", "REAL"}
+
+        # aritmetica 
+        if operator in arithmetic_operators:
+            if left_type not in numeric_types or right_type not in numeric_types:
+                raise SemanticError(
+                    f"Operator '{operator}' requires numeric operands."
+                )
+
+            result_type = self.check_type_compatibility(
+                left_type, right_type
+            )
+
+            if operator == "/":
+                return "REAL"
+
+            return result_type
+
+        # comparaçoes
+        if operator in comparison_operators:
+            if left_type not in numeric_types or right_type not in numeric_types:
+                raise SemanticError(
+                    f"Operator '{operator}' requires numeric operands."
+                )
+
+            self.check_type_compatibility(left_type, right_type)
+            return "LOGICAL"
+
+        # op logicas
+        if operator in logical_operators:
+            if left_type != "LOGICAL" or right_type != "LOGICAL":
+                raise SemanticError(
+                    f"Operator '{operator}' requires LOGICAL operands."
+                )
+
+            return "LOGICAL"
+
+        raise SemanticError(
+            f"Unknown binary operator: '{operator}'."
+        )
 
     def visit_unary_op(self, node):
-        pass
+        operand_type = self.visit(node.operand)
+        operator = node.operator
+
+        if operator == "-":
+            if operand_type not in {"INTEGER", "REAL"}:
+                raise SemanticError(
+                    f"Unary '-' requires a numeric operand, got '{operand_type}'."
+                )
+
+            return operand_type
+
+        if operator == "NOT":
+            if operand_type != "LOGICAL":
+                raise SemanticError(
+                    f"Operator 'NOT' requires a LOGICAL operand, got '{operand_type}'."
+                )
+
+            return "LOGICAL"
+
+        raise SemanticError(
+            f"Unknown unary operator: '{operator}'."
+        )
 
     def get_expression_type(self, node):
-        pass
+        return self.visit(node)
 
     def check_type_compatibility(self, type1, type2):
-        pass
+        numeric_types = {"INTEGER", "REAL"}
+
+        if type1 in numeric_types and type2 in numeric_types:
+            if "REAL" in (type1, type2):
+                return "REAL"
+            return "INTEGER"
+
+        if type1 == type2:
+            return type1
+
+        raise SemanticError(
+            f"Type mismatch: '{type1}' and '{type2}' are not compatible."
+        )
 
     def check_assignment_compatibility(self, target_type, expression_type):
-        pass
+        if target_type == expression_type:
+            return True
+
+        if target_type == "REAL" and expression_type == "INTEGER":
+            return True
+
+        raise SemanticError(
+            f"Cannot assign '{expression_type}' to '{target_type}'."
+        )
 
     # Statements
     def visit_assignment(self, node):
