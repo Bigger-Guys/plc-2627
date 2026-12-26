@@ -1,11 +1,7 @@
 import re
 from .ast_nodes import Program
 from .symbol_table import SymbolTable
-from errors import (
-    SemanticError,
-
-)
-
+from .errors import SemanticError
 class SemanticAnalyzer:
 
     def __init__(self):
@@ -17,6 +13,7 @@ class SemanticAnalyzer:
 
     def analyze(self, program: Program):
         self.visit(program)
+        self.validate_labels()
         return program
 
     def visit(self, node):
@@ -107,22 +104,17 @@ class SemanticAnalyzer:
 
     # Values and expressions
     def visit_number(self, node):
-        if isinstance(node.value, bool):
-            raise SemanticError("Boolean value is not a number.")
+        if node.number_type not in {"INTEGER", "REAL"}:
+            raise SemanticError(
+                f"Invalid number type: '{node.number_type}'."
+            )
 
-        if isinstance(node.value, int):
-            return "INTEGER"
-        elif isinstance(node.value, float):
-            return "REAL"
-
-        raise SemanticError(
-            f"Unsupported numeric value: {node.value}"
-        )
+        return node.number_type
 
     def visit_string(self, node):
         return "STRING"
 
-    def visit_boolean(self, node):
+    def visit_logical(self, node):
         return "LOGICAL"
 
     def visit_binary_op(self, node):
@@ -183,18 +175,22 @@ class SemanticAnalyzer:
         operand_type = self.visit(node.operand)
         operator = node.operator
 
-        if operator == "-":
+        # Sinais aritméticos
+        if operator in {"+", "-"}:
             if operand_type not in {"INTEGER", "REAL"}:
                 raise SemanticError(
-                    f"Unary '-' requires a numeric operand, got '{operand_type}'."
+                    f"Unary '{operator}' requires a numeric operand, "
+                    f"got '{operand_type}'."
                 )
 
             return operand_type
 
+        # Negação lógica
         if operator == "NOT":
             if operand_type != "LOGICAL":
                 raise SemanticError(
-                    f"Operator 'NOT' requires a LOGICAL operand, got '{operand_type}'."
+                    f"Operator 'NOT' requires a LOGICAL operand, "
+                    f"got '{operand_type}'."
                 )
 
             return "LOGICAL"
@@ -271,7 +267,7 @@ class SemanticAnalyzer:
 
 
     def visit_do_loop(self, node):
-        variable_type = self.visit(node.variable)
+        variable_type = self.get_variable_type(node.variable)
 
         if variable_type != "INTEGER":
             raise SemanticError(
@@ -294,7 +290,7 @@ class SemanticAnalyzer:
                     "DO loop step must be INTEGER."
                 )
 
-        self.check_label_exists(node.label)
+        self.register_label(node.label)
 
         for statement in node.statements:
             self.visit(statement)
@@ -336,9 +332,31 @@ class SemanticAnalyzer:
                 raise SemanticError(
                     f"Label '{label}' is referenced but not defined."
             )
-    # Optional function/subroutine support
+    # Func calls 
     def visit_function_call(self, node):
-        pass
+        function_name = node.function_name.upper()
+
+        # MOD(a, p)
+        if function_name == "MOD":
+            if len(node.arguments) != 2:
+                raise SemanticError(
+                    "MOD requires exactly two arguments."
+                )
+
+            first_type = self.visit(node.arguments[0])
+            second_type = self.visit(node.arguments[1])
+
+            if first_type != "INTEGER" or second_type != "INTEGER":
+                raise SemanticError(
+                    "MOD requires two INTEGER arguments."
+                )
+
+            return "INTEGER"
+
+        raise SemanticError(
+            f"Unknown or unsupported function: '{node.function_name}'."
+        )
 
     def visit_call_statement(self, node):
-        pass
+        for argument in node.arguments:
+            self.visit(argument)
