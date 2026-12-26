@@ -11,7 +11,9 @@ class SemanticAnalyzer:
     def __init__(self):
         self.symbol_table = SymbolTable()
         self.current_type = None
-        self.labels = {}
+
+        self.labels = set()
+        self.referenced_labels = set()
 
     def analyze(self, program: Program):
         self.visit(program)
@@ -231,43 +233,109 @@ class SemanticAnalyzer:
         )
 
     # Statements
+
     def visit_assignment(self, node):
-        pass
+        target_type = self.visit(node.variable)
+        expression_type = self.get_expression_type(node.expression)
+
+        self.check_assignment_compatibility(
+            target_type,
+            expression_type
+        )
+
 
     def visit_print(self, node):
-        pass
+        for expression in node.expressions:
+            self.visit(expression)
+
 
     def visit_read(self, node):
-        pass
+        for variable in node.variables:
+            self.visit(variable)
+
 
     def visit_if_statement(self, node):
-        pass
+        condition_type = self.visit(node.condition)
+
+        if condition_type != "LOGICAL":
+            raise SemanticError(
+                f"IF condition must be LOGICAL, got '{condition_type}'."
+            )
+
+        for statement in node.true_statements:
+            self.visit(statement)
+
+        if node.false_statements is not None:
+            for statement in node.false_statements:
+                self.visit(statement)
+
 
     def visit_do_loop(self, node):
-        pass
+        variable_type = self.visit(node.variable)
+
+        if variable_type != "INTEGER":
+            raise SemanticError(
+                f"DO loop variable must be INTEGER, got '{variable_type}'."
+            )
+
+        start_type = self.visit(node.start)
+        end_type = self.visit(node.end)
+
+        if start_type != "INTEGER" or end_type != "INTEGER":
+            raise SemanticError(
+                "DO loop start and end expressions must be INTEGER."
+            )
+
+        if node.step is not None:
+            step_type = self.visit(node.step)
+
+            if step_type != "INTEGER":
+                raise SemanticError(
+                    "DO loop step must be INTEGER."
+                )
+
+        self.check_label_exists(node.label)
+
+        for statement in node.statements:
+            self.visit(statement)
+
 
     def visit_goto(self, node):
-        pass
+        self.check_label_exists(node.label)
+
 
     def visit_continue(self, node):
         pass
 
     def visit_labelled_statement(self, node):
-        pass
+        self.register_label(node.label)
+        self.visit(node.statement)
 
-    # Labels
+
+# Labels
+
     def register_label(self, label):
-        pass
+        self.check_duplicate_label(label)
+        self.labels.add(label)
+
 
     def check_duplicate_label(self, label):
-        pass
+        if label in self.labels:
+            raise SemanticError(
+                f"Label '{label}' is already defined."
+            )
+
 
     def check_label_exists(self, label):
-        pass
+        self.referenced_labels.add(label)
+
 
     def validate_labels(self):
-        pass
-
+        for label in self.referenced_labels:
+            if label not in self.labels:
+                raise SemanticError(
+                    f"Label '{label}' is referenced but not defined."
+            )
     # Optional function/subroutine support
     def visit_function_call(self, node):
         pass
