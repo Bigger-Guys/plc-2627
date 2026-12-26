@@ -114,6 +114,10 @@ def  t_STRCONST(t):
     t.value = t.value[1:-1].replace("''", "'")
     return t
 
+def t_STRCONST_UNTERMINATED(t):
+    r"'(?:''|[^'\n])*"
+    report(t, "unterminated character constant")
+
 def t_ID(t):
     r'[A-Za-z][A-Za-z0-9]*'
     up = t.value.upper() # Accounts for case-insensitive F77
@@ -130,8 +134,17 @@ def t_NEWLINE(t):
 t_ignore = ' \t\r'
 
 def t_error(t):
-    print(f"lex error: illegal character '{t.value[0]}' in the line {t.lexer.lineno}")
+    report(t, f"illegal character '{t.value[0]}'")
     t.lexer.skip(1)
+
+def find_column(t):
+    """1-based column of token t inside its (preprocessed) line; reusable by the parser."""
+    return t.lexpos - t.lexer.lexdata.rfind('\n', 0, t.lexpos)
+
+def report(t, msg):
+    # lexer.errors must be set to 0 by whoever builds the lexer
+    t.lexer.errors += 1
+    print(f"lex error (line {t.lineno}, col {find_column(t)}): {msg}", file=sys.stderr)
 
 
 def preprocessing(source):
@@ -161,7 +174,12 @@ if __name__ == '__main__':
     # "fixed-form: colunas 1–5 para labels, 6 para continuação, 7–72 para instruções; linhas iniciadas por C ou * como comentário"
     source = preprocessing(source)
     lexer = lex.lex()
+    lexer.errors = 0
     lexer.input(source)
 
     for tok in lexer:
         print(tok)
+
+    if lexer.errors:
+        print(f"{lexer.errors} lexical error(s)", file=sys.stderr)
+        sys.exit(1)
