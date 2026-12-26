@@ -20,10 +20,12 @@ from .ast_nodes import (
     LabelledStatement,
     Read,
     Print,
+    CallStatement, 
+    Return,
 )
 
 class FortranParser:
-
+    start = "program"
     # Tokens que temos que rever com o caio
     tokens = (
         "PROGRAM", "END",
@@ -38,7 +40,7 @@ class FortranParser:
         "EQ", "NE", "LT", "LE", "GT", "GE",
         "AND", "OR", "NOT",
         "LPAREN", "RPAREN", "COMMA", "EQUALS",
-        "LABEL",
+        "LABEL", "CALL", "RETURN",
     )
 
 
@@ -157,6 +159,8 @@ class FortranParser:
                               | goto_statement
                               | read_statement
                               | print_statement
+                              | call_statement
+                              | return_statement
         """
         p[0] = p[1]
 
@@ -223,7 +227,7 @@ class FortranParser:
 
         p[0] = DoLoop(
             label=p[2],
-            variable=p[3],
+            variable=Variable(name=p[3]),
             start=p[5],
             end=p[7],
             step=p[8],
@@ -314,6 +318,32 @@ class FortranParser:
         p[0] = String(
             value=p[1],
         )
+
+
+    # --------------------------------------------------------CALL / RETURN
+
+    def p_call_without_args(self, p):
+        """
+        call_statement : CALL IDENTIFIER
+                       | CALL IDENTIFIER LPAREN RPAREN
+        """
+        p[0] = CallStatement(subroutine_name=p[2], arguments=[])
+
+    def p_call_with_args(self, p):
+        "call_statement : CALL IDENTIFIER LPAREN argument_list RPAREN"
+        p[0] = CallStatement(subroutine_name=p[2], arguments=p[4])
+
+    def p_argument_list_one(self, p):
+        "argument_list : expression"
+        p[0] = [p[1]]
+
+    def p_argument_list_more(self, p):
+        "argument_list : argument_list COMMA expression"
+        p[0] = p[1] + [p[3]]
+
+    def p_return_statement(self, p):
+        "return_statement : RETURN"
+        p[0] = Return()
 
 
     # --------------------------------------------------------Variaveis e acessos a arrays
