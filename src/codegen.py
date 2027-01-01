@@ -20,7 +20,7 @@ from .ewvm import EWVM
 
 # operador -> (instrucao inteira, instrucao real)
 ARITHMETIC = {
-    "ADD": ("add", "fadd"),
+    "PLUS": ("add", "fadd"),
     "MINUS": ("sub", "fsub"),
     "TIMES": ("mul", "fmul"),
     "DIVIDE": ("div", "fdiv"),
@@ -338,7 +338,7 @@ class CodeGenerator:
 
         operator = node.operator
 
-        if operator == "ADD":
+        if operator == "PLUS":
             self.visit(node.operand)
 
         elif operator == "MINUS":

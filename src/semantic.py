@@ -245,7 +245,7 @@ class SemanticAnalyzer:
 
         arithmetic_operators = {
             "+", "-", "*", "/", "**",
-            "ADD", "MINUS", "TIMES", "DIVIDE", "POWER"
+            "PLUS", "MINUS", "TIMES", "DIVIDE", "POWER"
         }
 
         comparison_operators = {
@@ -307,7 +307,7 @@ class SemanticAnalyzer:
         operand_type = self.visit(node.operand)
         operator = node.operator
 
-        if operator in {"+", "-", "ADD", "MINUS"}:
+        if operator in {"+", "-", "PLUS", "MINUS"}:
             if operand_type not in {"INTEGER", "REAL"}:
                 raise SemanticError(
                     f"Unary operator '{operator}' requires "

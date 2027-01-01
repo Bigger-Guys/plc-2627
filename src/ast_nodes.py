@@ -7,10 +7,10 @@ def constant_integer(node):
     if isinstance(node, UnaryOp):
         value = constant_integer(node.operand)
 
-        if value is None or node.operator not in {"ADD", "MINUS"}:
+        if value is None or node.operator not in {"PLUS", "MINUS"}:
             return None
 
-        return value if node.operator == "ADD" else -value
+        return value if node.operator == "PLUS" else -value
 
     if isinstance(node, BinaryOp):
         left = constant_integer(node.left)
@@ -19,7 +19,7 @@ def constant_integer(node):
         if left is None or right is None:
             return None
 
-        if node.operator == "ADD":
+        if node.operator == "PLUS":
             return left + right
 
         if node.operator == "MINUS":

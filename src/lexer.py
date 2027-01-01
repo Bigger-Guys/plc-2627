@@ -150,11 +150,17 @@ def report(t, msg):
 def preprocessing(source):
     """Strip comment lines, columns 73+, and join continuation lines."""
     parsed = []
-    for line in source.splitlines():
+    for number, line in enumerate(source.splitlines(), 1):
+        line = line.expandtabs(6)        # um TAB salta para a coluna 7
+        comment = line.startswith(('C', 'c', '*'))
+        if not comment and line[72:].strip():
+            print(f"aviso (linha {number}): texto depois da coluna 72 ignorado",
+                  file=sys.stderr)
         line = line[:72]
-        if line.startswith(('C', 'c', '*')) or not line.strip():
+        if comment or not line.strip():
             parsed.append('')
-        elif len(line) > 5 and line[5] not in ' 0' and parsed:
+        elif (len(line) > 5 and not line[:5].strip()
+              and line[5] not in ' 0' and parsed):
             # continuation: pad to col 72 (blanks count inside strings), append cols 7-72
             i = max(j for j, l in enumerate(parsed) if l) if any(parsed) else len(parsed) - 1
             parsed[i] = parsed[i].ljust(72) + line[6:]
@@ -162,6 +168,12 @@ def preprocessing(source):
         else:
             parsed.append(line)
     return '\n'.join(parsed) + '\n' # Final \n for last statement
+
+def build_lexer():
+    lexer = lex.lex(module=sys.modules[__name__])
+    lexer.errors = 0
+    return lexer
+
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:
@@ -173,8 +185,7 @@ if __name__ == '__main__':
     # Uses the preprocessing function to ensure the lexer ignores comments from the source and fixed-form.
     # "fixed-form: colunas 1–5 para labels, 6 para continuação, 7–72 para instruções; linhas iniciadas por C ou * como comentário"
     source = preprocessing(source)
-    lexer = lex.lex()
-    lexer.errors = 0
+    lexer = build_lexer()
     lexer.input(source)
 
     for tok in lexer:
