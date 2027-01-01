@@ -20,9 +20,53 @@ from .ast_nodes import (
     LabelledStatement,
     Read,
     Print,
-    CallStatement, 
+    CallStatement,
     Return,
 )
+from .errors import ParserError
+
+
+def nest_do(statements):
+    """Mete dentro de cada DO as instrucoes ate ao CONTINUE com o seu label."""
+
+    result = []
+    i = 0
+
+    while i < len(statements):
+        statement = statements[i]
+        i += 1
+
+        inner = (
+            statement.statement
+            if isinstance(statement, LabelledStatement)
+            else statement
+        )
+
+        if isinstance(inner, DoLoop) and inner.statements is None:
+
+            for j in range(i, len(statements)):
+                end = statements[j]
+
+                if (isinstance(end, LabelledStatement)
+                        and end.label == inner.label):
+                    break
+            else:
+                raise ParserError(
+                    f"DO {inner.label} sem '{inner.label} CONTINUE' "
+                    "no mesmo bloco."
+                )
+
+            if not isinstance(end.statement, Continue):
+                raise ParserError(
+                    f"O DO {inner.label} tem de terminar em CONTINUE."
+                )
+
+            inner.statements = nest_do(statements[i:j])
+            i = j + 1
+
+        result.append(statement)
+
+    return result
 
 class FortranParser:
     start = "program"
@@ -48,38 +92,21 @@ class FortranParser:
 
 
     def p_program(self, p):
-        "program : PROGRAM IDENTIFIER program_items END"
-
-        declarations, statements = p[3]
+        "program : PROGRAM IDENTIFIER declaration_list statement_list END"
 
         p[0] = Program(
             name=p[2],
-            declarations=declarations,
-            statements=statements,
+            declarations=p[3],
+            statements=nest_do(p[4]),
         )
 
-    def p_program_items_empty(self, p):
-        "program_items : empty"
-        p[0] = ([], [])
+    def p_declaration_list_empty(self, p):
+        "declaration_list : empty"
+        p[0] = []
 
-    def p_program_items_add(self, p):
-        "program_items : program_items program_item"
-
-        declarations, statements = p[1]
-        new_declarations, new_statements = p[2]
-
-        p[0] = (
-            declarations + new_declarations,
-            statements + new_statements,
-        )
-
-    def p_program_item_declaration(self, p):
-        "program_item : declaration"
-        p[0] = ([p[1]], [])
-
-    def p_program_item_statement(self, p):
-        "program_item : statement"
-        p[0] = ([], [p[1]])
+    def p_declaration_list_add(self, p):
+        "declaration_list : declaration_list declaration"
+        p[0] = p[1] + [p[2]]
 
 
 #----------------------------------------------------------------------------------------------------------------------
@@ -92,7 +119,7 @@ class FortranParser:
                   | REAL
                   | LOGICAL
         """
-        p[0] = p[1]
+        p[0] = p.slice[1].type
 
     def p_declaration(self, p):
         "declaration : type_spec declarator_list"
@@ -153,14 +180,21 @@ class FortranParser:
 
     def p_non_continue_statement(self, p):
         """
-        non_continue_statement : assignment
-                              | if_statement
-                              | do_statement
-                              | goto_statement
-                              | read_statement
-                              | print_statement
-                              | call_statement
-                              | return_statement
+        non_continue_statement : simple_statement
+                               | if_statement
+                               | do_statement
+        """
+        p[0] = p[1]
+
+    # Instrucoes que podem aparecer num IF de uma linha
+    def p_simple_statement(self, p):
+        """
+        simple_statement : assignment
+                         | goto_statement
+                         | read_statement
+                         | print_statement
+                         | call_statement
+                         | return_statement
         """
         p[0] = p[1]
 
@@ -168,7 +202,7 @@ class FortranParser:
         "labelled_statement : LABEL non_continue_statement"
 
         p[0] = LabelledStatement(
-            label=p[1],
+            label=int(p[1]),
             statement=p[2],
         )
 
@@ -176,7 +210,7 @@ class FortranParser:
         "labelled_continue : LABEL CONTINUE"
 
         p[0] = LabelledStatement(
-            label=p[1],
+            label=int(p[1]),
             statement=Continue(),
         )
 
@@ -199,7 +233,7 @@ class FortranParser:
 
         p[0] = IfStatement(
             condition=p[3],
-            true_statements=p[6],
+            true_statements=nest_do(p[6]),
             false_statements=None,
         )
 
@@ -208,30 +242,37 @@ class FortranParser:
 
         p[0] = IfStatement(
             condition=p[3],
-            true_statements=p[6],
-            false_statements=p[8],
+            true_statements=nest_do(p[6]),
+            false_statements=nest_do(p[8]),
         )
+
+    def p_if_logical(self, p):
+        """
+        if_statement : IF LPAREN expression RPAREN simple_statement
+                     | IF LPAREN expression RPAREN CONTINUE
+        """
+        statement = p[5]
+
+        if p.slice[5].type == "CONTINUE":
+            statement = Continue()
+
+        p[0] = IfStatement(condition=p[3], true_statements=[statement])
 
 
     # --------------------------------------------------------Ciclos DO com label de terminacao
 
+    # O corpo e preenchido depois, por nest_do. Assim pode haver
+    # "15 CONTINUE" dentro do ciclo sem confundir com o fim do ciclo.
     def p_do_statement(self, p):
-        "do_statement : DO LABEL IDENTIFIER EQUALS expression COMMA expression do_step_opt do_body LABEL CONTINUE"
-
-        # o label do DO tem de ser o do CONTINUE final
-        # (nao usar SyntaxError aqui: o PLY apanha-o)
-        if p[2] != p[10]:
-            raise ValueError(
-                f"DO {p[2]} terminado com o label {p[10]}."
-            )
+        "do_statement : DO LABEL IDENTIFIER EQUALS expression COMMA expression do_step_opt"
 
         p[0] = DoLoop(
-            label=p[2],
+            label=int(p[2]),
             variable=Variable(name=p[3]),
             start=p[5],
             end=p[7],
             step=p[8],
-            statements=p[9],
+            statements=None,
         )
 
     def p_do_step_empty(self, p):
@@ -242,26 +283,6 @@ class FortranParser:
         "do_step_opt : COMMA expression"
         p[0] = p[2]
 
-    def p_do_body_empty(self, p):
-        "do_body : empty"
-        p[0] = []
-
-    def p_do_body_add(self, p):
-        "do_body : do_body do_body_statement"
-        p[0] = p[1] + [p[2]]
-
-    def p_do_body_statement(self, p):
-        """
-        do_body_statement : non_continue_statement
-                          | CONTINUE
-                          | labelled_statement
-        """
-
-        if p.slice[1].type == "CONTINUE":
-            p[0] = Continue()
-        else:
-            p[0] = p[1]
-
 
     # --------------------------------------------------------GOTO
 
@@ -269,7 +290,7 @@ class FortranParser:
         "goto_statement : GOTO LABEL"
 
         p[0] = Goto(
-            label=p[2],
+            label=int(p[2]),
         )
 
 
@@ -377,7 +398,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = BinaryOp(
-                operator=p[2],
+                operator=p.slice[2].type,
                 left=p[1],
                 right=p[3],
             )
@@ -392,7 +413,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = BinaryOp(
-                operator=p[2],
+                operator=p.slice[2].type,
                 left=p[1],
                 right=p[3],
             )
@@ -407,7 +428,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = UnaryOp(
-                operator=p[1],
+                operator=p.slice[1].type,
                 operand=p[2],
             )
 
@@ -426,7 +447,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = BinaryOp(
-                operator=p[2],
+                operator=p.slice[2].type,
                 left=p[1],
                 right=p[3],
             )
@@ -442,7 +463,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = BinaryOp(
-                operator=p[2],
+                operator=p.slice[2].type,
                 left=p[1],
                 right=p[3],
             )
@@ -454,7 +475,7 @@ class FortranParser:
               | MINUS term
         """
         p[0] = UnaryOp(
-            operator=p[1],
+            operator=p.slice[1].type,
             operand=p[2],
         )
 
@@ -469,7 +490,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = BinaryOp(
-                operator=p[2],
+                operator=p.slice[2].type,
                 left=p[1],
                 right=p[3],
             )
@@ -484,7 +505,7 @@ class FortranParser:
             p[0] = p[1]
         else:
             p[0] = BinaryOp(
-                operator=p[2],
+                operator=p.slice[2].type,
                 left=p[1],
                 right=p[3],
             )
@@ -557,11 +578,11 @@ class FortranParser:
 
     def p_error(self, p):
         if p is None:
-            raise SyntaxError(
+            raise ParserError(
                 "Erro sintatico: fim inesperado do ficheiro."
             )
 
-        raise SyntaxError(
+        raise ParserError(
             f"Erro sintatico na linha {p.lineno}: "
             f"token inesperado {p.type} ({p.value!r})."
         )

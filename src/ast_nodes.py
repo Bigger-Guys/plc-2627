@@ -1,3 +1,40 @@
+def constant_integer(node):
+    """Valor de uma expressao inteira constante, ou None se nao o for."""
+
+    if isinstance(node, Number):
+        return int(node.value) if node.number_type == "INTEGER" else None
+
+    if isinstance(node, UnaryOp):
+        value = constant_integer(node.operand)
+
+        if value is None or node.operator not in {"ADD", "MINUS"}:
+            return None
+
+        return value if node.operator == "ADD" else -value
+
+    if isinstance(node, BinaryOp):
+        left = constant_integer(node.left)
+        right = constant_integer(node.right)
+
+        if left is None or right is None:
+            return None
+
+        if node.operator == "ADD":
+            return left + right
+
+        if node.operator == "MINUS":
+            return left - right
+
+        if node.operator == "TIMES":
+            return left * right
+
+        if node.operator == "DIVIDE" and right != 0:
+            quotient = abs(left) // abs(right)   # Fortran trunca para zero
+            return quotient if (left < 0) == (right < 0) else -quotient
+
+    return None
+
+
 # General
 class Program:
     def __init__(self, name, declarations, statements):

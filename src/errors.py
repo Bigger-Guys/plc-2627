@@ -64,6 +64,13 @@ class InvalidLoopError(SemanticError):
     pass
 
 
+# Code Generation Errors
+
+class CodeGenError(CompilerError):
+    """Quando o codigo nao pode ser gerado"""
+    pass
+
+
 # Symbol Table Errors
 
 class SymbolTableError(CompilerError):
