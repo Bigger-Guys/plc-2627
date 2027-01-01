@@ -22,6 +22,7 @@ from .ast_nodes import (
     FunctionCall,
     CallStatement,
     Return,
+    constant_integer,
 )
 
 from .symbol_table import SymbolTable
@@ -37,6 +38,10 @@ class SemanticAnalyzer:
         self.labels = set()
         self.referenced_labels = set()
 
+        self.do_labels = set()     # labels que terminam um DO
+        self.open_loops = []       # DOs em que estamos neste momento
+        self.gotos = []            # (label, DOs abertos nesse ponto)
+
     # Main visit
 
     def analyze(self, program: Program):
@@ -44,6 +49,9 @@ class SemanticAnalyzer:
         self.current_type = None
         self.labels = set()
         self.referenced_labels = set()
+        self.do_labels = set()
+        self.open_loops = []
+        self.gotos = []
 
         self.visit(program)
         self.validate_labels()
@@ -112,7 +120,7 @@ class SemanticAnalyzer:
                     f"Dimension of array '{name}' must be INTEGER."
                 )
 
-            size = self._constant_integer(dimension)
+            size = constant_integer(dimension)
 
             if size is None or size <= 0:
                 raise SemanticError(
@@ -194,7 +202,7 @@ class SemanticAnalyzer:
                 f"Index of array '{name}' must be INTEGER."
             )
 
-        index = self._constant_integer(node.index)
+        index = constant_integer(node.index)
         symbol = self.symbol_table.get_symbol(name)
         if symbol is None:
             raise SemanticError(
@@ -259,15 +267,11 @@ class SemanticAnalyzer:
                     f"Operator '{operator}' requires numeric operands."
                 )
 
-            result_type = self.check_type_compatibility(
-                left_type,
-                right_type
-            )
+            if operator in {"**", "POWER"} and right_type != "INTEGER":
+                raise SemanticError("Exponent of '**' must be INTEGER.")
 
-            if operator in {"/", "DIVIDE"}:
-                return "REAL"
-
-            return result_type
+            # INTEGER / INTEGER da INTEGER (divisao inteira)
+            return self.check_type_compatibility(left_type, right_type)
 
         # Compare
         if operator in comparison_operators:
@@ -354,7 +358,8 @@ class SemanticAnalyzer:
         if target_type == expression_type:
             return True
 
-        if target_type == "REAL" and expression_type == "INTEGER":
+        # Fortran converte entre INTEGER e REAL na atribuicao
+        if {target_type, expression_type} <= {"INTEGER", "REAL"}:
             return True
 
         raise SemanticError(
@@ -379,7 +384,8 @@ class SemanticAnalyzer:
 
     def visit_read(self, node):
         for variable in node.variables:
-            self.visit(variable)
+            if self.visit(variable) == "LOGICAL":
+                raise SemanticError("READ of LOGICAL is not supported.")
 
     def visit_if_statement(self, node):
         condition_type = self.visit(node.condition)
@@ -421,7 +427,7 @@ class SemanticAnalyzer:
                     "DO loop step must be INTEGER."
                 )
 
-            step_value = self._constant_integer(node.step)
+            step_value = constant_integer(node.step)
 
             if step_value == 0:
                 raise SemanticError(
@@ -429,12 +435,17 @@ class SemanticAnalyzer:
                 )
 
         self.register_label(node.label)
+        self.do_labels.add(node.label)
+        self.open_loops.append(node.label)
 
         for statement in node.statements:
             self.visit(statement)
 
+        self.open_loops.pop()
+
     def visit_goto(self, node):
         self.check_label_exists(node.label)
+        self.gotos.append((node.label, tuple(self.open_loops)))
 
     def visit_continue(self, node):
         pass
@@ -444,7 +455,7 @@ class SemanticAnalyzer:
         self.visit(node.statement)
 
     def visit_return(self, node):
-        pass
+        raise SemanticError("RETURN: subprogramas ainda nao sao suportados.")
 
     # Labels
 
@@ -466,6 +477,12 @@ class SemanticAnalyzer:
                     f"Label '{label}' is referenced but not defined."
                 )
 
+        for label, loops in self.gotos:
+            if label in self.do_labels and label not in loops:
+                raise SemanticError(
+                    f"GOTO {label}: salto para dentro de um ciclo DO."
+                )
+
     # Function and subroutine calls
 
     def visit_function_call(self, node):
@@ -484,14 +501,9 @@ class SemanticAnalyzer:
 
             first_type, second_type = argument_types
 
-            if first_type not in {"INTEGER", "REAL"}:
+            if first_type != "INTEGER" or second_type != "INTEGER":
                 raise SemanticError(
-                    "MOD arguments must be numeric."
-                )
-
-            if first_type != second_type:
-                raise SemanticError(
-                    "MOD arguments must have the same type."
+                    "MOD currently supports INTEGER arguments only."
                 )
 
             return first_type
@@ -501,51 +513,4 @@ class SemanticAnalyzer:
         )
 
     def visit_call_statement(self, node):
-        for argument in node.arguments:
-            self.visit(argument)
-
-    # Constant integer eval
-
-    def _constant_integer(self, node):
-        if isinstance(node, Number):
-            if node.number_type == "INTEGER":
-                return int(node.value)
-
-            return None
-
-        if isinstance(node, UnaryOp):
-            value = self._constant_integer(node.operand)
-
-            if value is None:
-                return None
-
-            if node.operator in {"+", "ADD"}:
-                return value
-
-            if node.operator in {"-", "MINUS"}:
-                return -value
-
-            return None
-
-        if isinstance(node, BinaryOp):
-            left = self._constant_integer(node.left)
-            right = self._constant_integer(node.right)
-
-            if left is None or right is None:
-                return None
-
-            operator = node.operator
-
-            if operator in {"+", "ADD"}:
-                return left + right
-
-            if operator in {"-", "MINUS"}:
-                return left - right
-
-            if operator in {"*", "TIMES"}:
-                return left * right
-
-            if operator in {"**", "POWER"}:
-                return left ** right
-
-        return None
+        raise SemanticError("CALL: subprogramas ainda nao sao suportados.")
