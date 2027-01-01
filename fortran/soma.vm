@@ -1,0 +1,68 @@
+pushn 5
+start
+pushs "Introduza um numero:"
+writes
+writeln
+read
+atoi
+storeg 0
+pushi 0
+storeg 2
+pushi 1
+pushg 0
+storeg 3
+pushi 1
+storeg 4
+storeg 1
+__do_test_1:
+pushg 4
+pushi 0
+sup
+jz __do_negative_2
+pushg 1
+pushg 3
+infeq
+jz __do_exit_4
+jump __do_body_3
+__do_negative_2:
+pushg 1
+pushg 3
+supeq
+jz __do_exit_4
+__do_body_3:
+pushg 2
+pushg 1
+add
+storeg 2
+__fortran_10:
+pushg 1
+pushg 4
+add
+storeg 1
+jump __do_test_1
+__do_exit_4:
+pushs "Soma de 1 ate "
+writes
+pushg 0
+writei
+pushs ": "
+writes
+pushg 2
+writei
+writeln
+pushg 2
+pushi 2
+mod
+pushi 0
+equal
+jz __else_5
+pushs "O resultado e par"
+writes
+writeln
+jump __endif_6
+__else_5:
+pushs "O resultado e impar"
+writes
+writeln
+__endif_6:
+stop
